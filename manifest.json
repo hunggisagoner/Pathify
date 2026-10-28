@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Pathify",
+  "version": "1.0.0",
+  "description": "Edit the path (folder/file-name) of every file you upload on GitHub before committing, and extract zip, 7z, tar, tar.gz, tar.bz2 and tar.xz archives into your project. Missing folders are created automatically.",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "16": "resources/images/icon-16.png",
+    "32": "resources/images/icon-32.png",
+    "48": "resources/images/icon-48.png",
+    "128": "resources/images/icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["lib.js", "zip.js", "codecs.js", "archive.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
