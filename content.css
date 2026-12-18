@@ -3,22 +3,48 @@
    Counter) so buttons, inputs and badges look exactly like the rest of the page
    and follow light / dark / dimmed / high-contrast themes automatically.
    This file only adds layout, plus Primer-variable fallbacks. */
+/* Own palette per scheme (content.js sets data-pathify-scheme from the page's real
+   colours). It is the fallback when GitHub's Primer variables are not defined, so the
+   panel is always readable in light AND dark. */
 #pathify-panel {
-  --pathify-bg: var(--bgColor-default, var(--color-canvas-default, #fff));
-  --pathify-bg-muted: var(--bgColor-muted, var(--color-canvas-subtle, #f6f8fa));
-  --pathify-fg: var(--fgColor-default, var(--color-fg-default, #1f2328));
-  --pathify-fg-muted: var(--fgColor-muted, var(--color-fg-muted, #59636e));
-  --pathify-border: var(--borderColor-default, var(--color-border-default, #d1d9e0));
-  --pathify-border-muted: var(--borderColor-muted, var(--color-border-muted, #d1d9e0b3));
-  --pathify-success: var(--fgColor-success, var(--color-success-fg, #1a7f37));
-  --pathify-success-bg: var(--bgColor-success-muted, var(--color-success-subtle, #dafbe1));
-  --pathify-attention: var(--fgColor-attention, var(--color-attention-fg, #9a6700));
-  --pathify-attention-bg: var(--bgColor-attention-muted, var(--color-attention-subtle, #fff8c5));
-  --pathify-danger: var(--fgColor-danger, var(--color-danger-fg, #d1242f));
-  --pathify-danger-bg: var(--bgColor-danger-muted, var(--color-danger-subtle, #ffebe9));
-  --pathify-accent: var(--fgColor-accent, var(--color-accent-fg, #0969da));
-  --pathify-accent-bg: var(--bgColor-accent-muted, var(--color-accent-subtle, #ddf4ff));
+  --pf-bg: #ffffff;       --pf-bg-muted: #f6f8fa;  --pf-fg: #1f2328;      --pf-fg-muted: #59636e;
+  --pf-border: #d1d9e0;   --pf-border-muted: #e5e9ee;
+  --pf-success: #1a7f37;  --pf-success-bg: #dafbe1;
+  --pf-attention: #9a6700; --pf-attention-bg: #fff8c5;
+  --pf-danger: #d1242f;   --pf-danger-bg: #ffebe9;
+  --pf-accent: #0969da;   --pf-accent-bg: #ddf4ff;
+  color-scheme: light;
+}
+#pathify-panel[data-pathify-scheme="dark"] {
+  --pf-bg: #0d1117;       --pf-bg-muted: #151b23;  --pf-fg: #f0f6fc;      --pf-fg-muted: #9198a1;
+  --pf-border: #3d444d;   --pf-border-muted: #2a313c;
+  --pf-success: #3fb950;  --pf-success-bg: #12261e;
+  --pf-attention: #d29922; --pf-attention-bg: #272115;
+  --pf-danger: #f85149;   --pf-danger-bg: #2d1214;
+  --pf-accent: #4493f8;   --pf-accent-bg: #121d2f;
+  color-scheme: dark;
+}
 
+#pathify-panel {
+  --pathify-bg: var(--bgColor-default, var(--color-canvas-default, var(--pf-bg)));
+  --pathify-bg-muted: var(--bgColor-muted, var(--color-canvas-subtle, var(--pf-bg-muted)));
+  --pathify-fg: var(--fgColor-default, var(--color-fg-default, var(--pf-fg)));
+  --pathify-fg-muted: var(--fgColor-muted, var(--color-fg-muted, var(--pf-fg-muted)));
+  --pathify-border: var(--borderColor-default, var(--color-border-default, var(--pf-border)));
+  --pathify-border-muted: var(--borderColor-muted, var(--color-border-muted, var(--pf-border-muted)));
+  --pathify-success: var(--fgColor-success, var(--color-success-fg, var(--pf-success)));
+  --pathify-success-bg: var(--bgColor-success-muted, var(--color-success-subtle, var(--pf-success-bg)));
+  --pathify-attention: var(--fgColor-attention, var(--color-attention-fg, var(--pf-attention)));
+  --pathify-attention-bg: var(--bgColor-attention-muted, var(--color-attention-subtle, var(--pf-attention-bg)));
+  --pathify-danger: var(--fgColor-danger, var(--color-danger-fg, var(--pf-danger)));
+  --pathify-danger-bg: var(--bgColor-danger-muted, var(--color-danger-subtle, var(--pf-danger-bg)));
+  --pathify-accent: var(--fgColor-accent, var(--color-accent-fg, var(--pf-accent)));
+  --pathify-accent-bg: var(--bgColor-accent-muted, var(--color-accent-subtle, var(--pf-accent-bg)));
+
+  /* Never let page CSS hide the panel. */
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
   box-sizing: border-box;
   margin: 16px 0;
   color: var(--pathify-fg);

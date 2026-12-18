@@ -119,11 +119,13 @@
 
   /* ---------- helpers ---------- */
   function ctx() {
-    var m = location.pathname.match(/^\/([^/]+)\/([^/]+)\/upload\/([^/]+)(?:\/(.*))?$/);
+    // Branch is optional: an empty repository has no branch yet, so GitHub may open
+    // /{owner}/{repo}/upload or /{owner}/{repo}/upload/{branch} for it.
+    var m = location.pathname.match(/^\/([^/]+)\/([^/]+)\/upload(?:\/([^/]+)(?:\/(.*))?)?\/?$/);
     if (!m) return null;
     var dir = '';
     try { dir = L.normPath(decodeURIComponent(m[4] || '')).value; } catch (e) { dir = L.normPath(m[4] || '').value; }
-    var branch = m[3];
+    var branch = m[3] || '';
     try { branch = decodeURIComponent(branch); } catch (e) { /* keep raw */ }
     return { owner: m[1], repo: m[2], branch: branch, dir: dir };
   }
@@ -184,6 +186,7 @@
 
   function dirExists(c, dir) {
     if (!dir) return Promise.resolve(true);
+    if (!c.branch) return Promise.resolve(false);   // empty repository: no folder can exist yet
     var k = c.owner + '/' + c.repo + '@' + c.branch + ':' + dir;
     if (!dirCache.has(k)) {
       var url = '/' + c.owner + '/' + c.repo + '/tree/' + encPath(c.branch) + '/' + encPath(dir);
@@ -396,7 +399,7 @@
         h('span', { class: 'pathify-actions' },
           h('button', { class: 'btn', type: 'button', onclick: reset }, T.cancel),
           els.send)));
-    els.meta.textContent = c ? (c.owner + '/' + c.repo + ' @ ' + c.branch + (c.dir ? ' / ' + c.dir : '')) : '';
+    els.meta.textContent = c ? (c.owner + '/' + c.repo + (c.branch ? ' @ ' + c.branch : '') + (c.dir ? ' / ' + c.dir : '')) : '';
   }
 
   function renderRow(it) {
@@ -451,16 +454,51 @@
     mount();
   }
 
+  function isShown(el) {
+    return !!el && el.isConnected && el.getClientRects().length > 0;
+  }
+
+  // The panel sits right under GitHub's drop zone. On pages where that element is
+  // missing, collapsed or hidden (e.g. an empty repository) the panel would be
+  // invisible, so it floats at the bottom-right of the window instead.
   function mount() {
     if (!panel) return;
     var fa = document.querySelector('file-attachment');
-    if (fa) {
+    if (isShown(fa)) {
       panel.classList.remove('pathify-float');
       if (panel.previousElementSibling !== fa || !panel.isConnected) fa.insertAdjacentElement('afterend', panel);
-    } else if (!panel.isConnected) {
+    } else {
       panel.classList.add('pathify-float');
-      document.body.appendChild(panel);
+      if (!panel.isConnected || panel.parentNode !== document.body) document.body.appendChild(panel);
     }
+    paintScheme();
+  }
+
+  // Tell the stylesheet whether the page is light or dark, measured from the real page
+  // colours. This keeps the panel readable even where Primer's CSS variables are missing.
+  function paintScheme() {
+    if (!panel) return;
+    var scheme = 'light';
+    try {
+      var bg = '';
+      var nodes = [document.body, document.documentElement];
+      for (var i = 0; i < nodes.length && !bg; i++) {
+        var c = getComputedStyle(nodes[i]).backgroundColor;
+        var m = c && c.match(/rgba?\(([^)]+)\)/);
+        if (m) {
+          var p = m[1].split(',').map(function (x) { return parseFloat(x); });
+          if (p.length < 4 || p[3] > 0.5) bg = p;
+        }
+      }
+      if (bg) {
+        var lum = (0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2]) / 255;
+        scheme = lum < 0.5 ? 'dark' : 'light';
+      } else {
+        var mode = document.documentElement.getAttribute('data-color-mode');
+        if (mode === 'dark' || (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)) scheme = 'dark';
+      }
+    } catch (e) { /* keep light */ }
+    panel.setAttribute('data-pathify-scheme', scheme);
   }
 
   function unmount() {
@@ -671,14 +709,28 @@
   // bridge.js sets this attribute while it dispatches its own drop/change events.
   function isInjecting() { return document.documentElement.hasAttribute('data-pathify-injecting'); }
 
+  // On the upload page every file drop is ours. Limiting this to <file-attachment>
+  // missed pages (such as an empty repository's) where the drop zone is built differently.
   function inScope(t) {
-    return t instanceof Element && !!(t.closest('file-attachment') || t.closest('#pathify-panel'));
+    return t instanceof Element || t instanceof Document;
+  }
+
+  function hasFiles(dt) {
+    return !!dt && Array.prototype.indexOf.call(dt.types || [], 'Files') >= 0;
+  }
+
+  // Without preventDefault on dragover the browser refuses the drop (and would open the
+  // file) anywhere GitHub has no drop zone of its own.
+  function onDragOver(e) {
+    if (isInjecting() || !ctx() || !hasFiles(e.dataTransfer)) return;
+    if (e.target instanceof Element && e.target.closest('file-attachment')) return;
+    e.preventDefault();
   }
 
   function onDrop(e) {
     if (isInjecting() || !ctx() || !inScope(e.target)) return;
     var dt = e.dataTransfer;
-    if (!dt || Array.prototype.indexOf.call(dt.types || [], 'Files') < 0) return;
+    if (!hasFiles(dt)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     document.querySelectorAll('file-attachment[hover]').forEach(function (el) { el.removeAttribute('hover'); });
@@ -688,13 +740,14 @@
   function onChange(e) {
     var t = e.target;
     if (isInjecting() || !(t instanceof HTMLInputElement) || t.type !== 'file' || t.classList.contains('pathify-hidden')) return;
-    if (!ctx() || !inScope(t)) return;
+    if (!ctx() || t.closest('#pathify-panel')) return;
     e.stopImmediatePropagation();
     var files = Array.prototype.slice.call(t.files || []);
     t.value = '';
     stage(files.map(function (f) { return { file: f, rel: f.webkitRelativePath || f.name }; }));
   }
 
+  document.addEventListener('dragover', onDragOver, true);
   document.addEventListener('drop', onDrop, true);
   document.addEventListener('change', onChange, true);
 
